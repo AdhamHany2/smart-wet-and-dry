@@ -28,6 +28,39 @@ function traceSmoothPath(ctx: CanvasRenderingContext2D, pts: ChartPoint[]): void
   ctx.lineTo(last.x, last.y);
 }
 
+/** Sample exact (x, y) along traceSmoothPath for t in [0, 1]. */
+function sampleSmoothCurve(pts: ChartPoint[], t: number): ChartPoint {
+  if (pts.length === 0) return { x: 0, y: 0 };
+  if (pts.length === 1 || t <= 0) return pts[0];
+  if (t >= 1) return pts[pts.length - 1];
+
+  const totalSegs = pts.length - 1;
+  const scaled = t * totalSegs;
+  const idx = Math.min(totalSegs - 1, Math.floor(scaled));
+  const localT = scaled - idx;
+
+  if (idx === 0) {
+    const endX = (pts[0].x + pts[1].x) / 2;
+    const endY = (pts[0].y + pts[1].y) / 2;
+    return {
+      x: pts[0].x + (endX - pts[0].x) * localT,
+      y: pts[0].y + (endY - pts[0].y) * localT,
+    };
+  }
+
+  const prevMidX = (pts[idx - 1].x + pts[idx].x) / 2;
+  const prevMidY = (pts[idx - 1].y + pts[idx].y) / 2;
+  const ctrl = pts[idx];
+  const nextMidX = idx === totalSegs - 1 ? pts[totalSegs].x : (pts[idx].x + pts[idx + 1].x) / 2;
+  const nextMidY = idx === totalSegs - 1 ? pts[totalSegs].y : (pts[idx].y + pts[idx + 1].y) / 2;
+
+  const u = 1 - localT;
+  return {
+    x: u * u * prevMidX + 2 * u * localT * ctrl.x + localT * localT * nextMidX,
+    y: u * u * prevMidY + 2 * u * localT * ctrl.y + localT * localT * nextMidY,
+  };
+}
+
 export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   history,
   alertThreshold,
@@ -37,6 +70,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const revealRef = useRef<number>(0);
+  const hoverIdxRef = useRef<number>(-1);
   const [hoverInfo, setHoverInfo] = useState<{
     idx: number;
     left: number;
@@ -45,7 +79,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   } | null>(null);
 
   const drawChart = useCallback(
-    (activeIdx: number, revealProgress: number) => {
+    (activeIdx: number, revealProgress: number, elapsedMs: number, animateMotion: boolean) => {
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (!canvas || !wrap) return;
@@ -54,12 +88,17 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
       if (!rect.width || !rect.height) return;
 
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const w = rect.width;
       const h = rect.height;
@@ -86,10 +125,12 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
         ctx.fillText(`${val}%`, pad.left - 8, y);
       });
 
+      // Marching Ochre Alert Threshold Line
       const thresholdY = pad.top + plotH - (alertThreshold / 100) * plotH;
       ctx.save();
       ctx.strokeStyle = DESIGN_TOKENS.ochreWarn;
       ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = animateMotion ? -(elapsedMs * 0.014) % 9 : 0;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(pad.left, thresholdY);
@@ -109,12 +150,17 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
           y: pad.top + plotH - (pt[key] / 100) * plotH,
         }));
 
-      const drawSeries = (key: 'wet' | 'dry', strokeColor: string, fillAlpha: string): ChartPoint[] => {
+      const drawSeries = (
+        key: 'wet' | 'dry',
+        strokeColor: string,
+        fillAlpha: string,
+        phaseOffset: number,
+      ): ChartPoint[] => {
         const pts = buildPoints(key);
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(pad.left - 4, 0, (plotW + 8) * revealProgress, h);
+        ctx.rect(pad.left - 6, 0, (plotW + 12) * revealProgress, h);
         ctx.clip();
 
         traceSmoothPath(ctx, pts);
@@ -133,25 +179,55 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
         ctx.lineWidth = 2.4;
         ctx.stroke();
 
+        // Traveling signal bead gliding along the Bezier curve
+        if (animateMotion && revealProgress >= 0.99) {
+          const cycle = ((elapsedMs + phaseOffset) % 3600) / 3600;
+          const beadPt = sampleSmoothCurve(pts, cycle);
+          ctx.beginPath();
+          ctx.arc(beadPt.x, beadPt.y, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = DESIGN_TOKENS.chalk;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(beadPt.x, beadPt.y, 6, 0, Math.PI * 2);
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Live Endpoint Dot + Expanding Sonar Ring
         const lastPt = pts[pts.length - 1];
         ctx.beginPath();
         ctx.arc(lastPt.x, lastPt.y, 4, 0, Math.PI * 2);
         ctx.fillStyle = strokeColor;
         ctx.fill();
 
-        ctx.beginPath();
-        ctx.arc(lastPt.x, lastPt.y, 7.5, 0, Math.PI * 2);
-        ctx.strokeStyle = strokeColor;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
+        if (animateMotion) {
+          const pulsePhase = ((elapsedMs + phaseOffset * 0.5) % 1900) / 1900;
+          const ringRadius = 4.5 + pulsePhase * 8.5;
+          ctx.beginPath();
+          ctx.arc(lastPt.x, lastPt.y, ringRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = (1 - pulsePhase) * 0.6;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(lastPt.x, lastPt.y, 7.5, 0, Math.PI * 2);
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = 0.35;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
 
+        ctx.restore();
         return pts;
       };
 
-      const wetPts = drawSeries('wet', DESIGN_TOKENS.steelWet, 'rgba(75, 139, 190, 0.22)');
-      const dryPts = drawSeries('dry', DESIGN_TOKENS.stoneDry, 'rgba(196, 201, 212, 0.14)');
+      const wetPts = drawSeries('wet', DESIGN_TOKENS.steelWet, 'rgba(75, 139, 190, 0.22)', 0);
+      const dryPts = drawSeries('dry', DESIGN_TOKENS.stoneDry, 'rgba(196, 201, 212, 0.14)', 1200);
 
       if (activeIdx >= 0 && activeIdx < history.length) {
         const x = wetPts[activeIdx].x;
@@ -186,7 +262,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
     [alertThreshold, history],
   );
 
-  // Progressive curve draw-in animation on mount (respects prefers-reduced-motion)
+  // Continuous 60fps instrument loop + progressive mount draw-in (strictly respects prefers-reduced-motion)
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -194,22 +270,23 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
 
     if (prefersReduced) {
       revealRef.current = 1;
-      drawChart(hoverInfo ? hoverInfo.idx : -1, 1);
+      drawChart(hoverIdxRef.current, 1, 0, false);
       return;
     }
 
     let rafId = 0;
     const start = performance.now();
-    const duration = 680;
+    const revealDuration = 680;
+    const alreadyRevealed = revealRef.current >= 1;
 
     const animate = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const elapsed = now - start;
+      const eased = alreadyRevealed
+        ? 1
+        : 1 - Math.pow(1 - Math.min(1, elapsed / revealDuration), 3);
       revealRef.current = eased;
-      drawChart(-1, eased);
-      if (progress < 1) {
-        rafId = requestAnimationFrame(animate);
-      }
+      drawChart(hoverIdxRef.current, eased, now, true);
+      rafId = requestAnimationFrame(animate);
     };
 
     rafId = requestAnimationFrame(animate);
@@ -217,14 +294,15 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   }, [drawChart]);
 
   useEffect(() => {
-    drawChart(hoverInfo ? hoverInfo.idx : -1, revealRef.current || 1);
-  }, [drawChart, hoverInfo]);
-
-  useEffect(() => {
-    const onResize = () => drawChart(hoverInfo ? hoverInfo.idx : -1, 1);
+    const onResize = () => {
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      drawChart(hoverIdxRef.current, revealRef.current || 1, performance.now(), !prefersReduced);
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [drawChart, hoverInfo]);
+  }, [drawChart]);
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -237,6 +315,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
       const idx = Math.round((relX / plotW) * (history.length - 1));
       const xPos = padLeft + (idx / (history.length - 1)) * plotW;
 
+      hoverIdxRef.current = idx;
       setHoverInfo({
         idx,
         left: xPos,
@@ -248,6 +327,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
   );
 
   const handleMouseLeave = useCallback(() => {
+    hoverIdxRef.current = -1;
     setHoverInfo(null);
   }, []);
 

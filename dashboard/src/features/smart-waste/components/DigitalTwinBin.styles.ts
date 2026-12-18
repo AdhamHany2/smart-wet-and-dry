@@ -18,9 +18,19 @@ const bubbleRise = keyframes`
   100% { transform: translateY(-42px); opacity: 0; }
 `;
 
+const dryParticleFloat = keyframes`
+  0%, 100% { transform: translateY(0px); opacity: 0.35; }
+  50% { transform: translateY(-5px); opacity: 0.8; }
+`;
+
 const sonarPulse = keyframes`
-  0% { opacity: 0.6; transform: translateY(0); }
+  0% { opacity: 0.65; transform: translateY(0); }
   100% { opacity: 0; transform: translateY(11px); }
+`;
+
+const inletSonarPulse = keyframes`
+  0% { opacity: 0.75; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(9px); }
 `;
 
 const ledAlarmBlink = keyframes`
@@ -55,6 +65,28 @@ const dropDry = keyframes`
   45%  { opacity: 1; transform: translate(0, 62px) scale(1); }
   75%  { opacity: 1; transform: translate(72px, 118px) scale(0.92); }
   100% { opacity: 0; transform: translate(102px, 174px) scale(0.5); }
+`;
+
+const chevronFlowLeft = keyframes`
+  0%, 100% { opacity: 0.25; transform: translateX(2px); }
+  50% { opacity: 1; transform: translateX(-4px); }
+`;
+
+const chevronFlowRight = keyframes`
+  0%, 100% { opacity: 0.25; transform: translateX(-2px); }
+  50% { opacity: 1; transform: translateX(4px); }
+`;
+
+const busDashMarch = keyframes`
+  0% { stroke-dashoffset: 20; }
+  100% { stroke-dashoffset: 0; }
+`;
+
+const spineDotTravel = keyframes`
+  0% { opacity: 0; transform: translateY(0px); }
+  18% { opacity: 0.95; }
+  82% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(58px); }
 `;
 
 export const digitalTwinStyles: Record<string, SxProps<Theme>> = {
@@ -99,6 +131,51 @@ export const digitalTwinStyles: Record<string, SxProps<Theme>> = {
       transformBox: 'fill-box',
       transformOrigin: 'center',
     },
+    '& .route-chevron': {
+      fill: 'none',
+      strokeWidth: 1.8,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      opacity: 0.16,
+      transition: 'opacity 0.25s ease',
+    },
+    '& .route-chevron.left': {
+      stroke: DESIGN_TOKENS.steelWet,
+    },
+    '& .route-chevron.right': {
+      stroke: DESIGN_TOKENS.stoneDry,
+    },
+    '& .route-chevron.active': {
+      opacity: 0.9,
+    },
+    '& .spine-bus': {
+      stroke: DESIGN_TOKENS.hairline,
+      strokeWidth: 1.2,
+      strokeDasharray: '5 5',
+      fill: 'none',
+    },
+    '& .spine-bus.active': {
+      stroke: DESIGN_TOKENS.verdigris,
+      opacity: 0.65,
+    },
+    '& .spine-dot': {
+      opacity: 0,
+      fill: DESIGN_TOKENS.verdigris,
+    },
+    '& .threshold-rule': {
+      stroke: DESIGN_TOKENS.hairline,
+      strokeWidth: 1,
+      strokeDasharray: '4 4',
+      opacity: 0.7,
+    },
+    '& .threshold-rule.hot': {
+      stroke: DESIGN_TOKENS.ochreWarn,
+      opacity: 0.95,
+    },
+    '& .threshold-rule.alarm': {
+      stroke: DESIGN_TOKENS.brickAlert,
+      opacity: 1,
+    },
     '@media (prefers-reduced-motion: no-preference)': {
       '& .wave-surface': {
         animation: `${waveDrift} 4.2s linear infinite`,
@@ -118,6 +195,17 @@ export const digitalTwinStyles: Record<string, SxProps<Theme>> = {
         animationDelay: '-2.2s',
         animationDuration: '2.9s',
       },
+      '& .dry-chip': {
+        animation: `${dryParticleFloat} 3.4s ease-in-out infinite`,
+      },
+      '& .dry-chip.c2': {
+        animationDelay: '-1.3s',
+        animationDuration: '4.1s',
+      },
+      '& .dry-chip.c3': {
+        animationDelay: '-2.1s',
+        animationDuration: '2.9s',
+      },
       '& .sonar-wave': {
         fill: 'none',
         stroke: 'rgba(139, 146, 161, 0.45)',
@@ -129,6 +217,21 @@ export const digitalTwinStyles: Record<string, SxProps<Theme>> = {
       '& .sonar-wave.sw2': {
         animationDelay: '0.55s',
       },
+      '& .inlet-sonar': {
+        fill: 'none',
+        stroke: 'rgba(31, 157, 139, 0.52)',
+        strokeWidth: 1.2,
+        strokeLinecap: 'round',
+        opacity: 0,
+        animation: `${inletSonarPulse} 1.8s ease-out infinite`,
+      },
+      '& .inlet-sonar.s2': {
+        animationDelay: '0.6s',
+      },
+      '& .inlet-sonar.busy': {
+        stroke: DESIGN_TOKENS.verdigris,
+        animationDuration: '0.85s',
+      },
       '& .bin-led.alarm': {
         animation: `${ledAlarmBlink} 0.9s ease-in-out infinite`,
       },
@@ -138,11 +241,35 @@ export const digitalTwinStyles: Record<string, SxProps<Theme>> = {
       '& .impact-ring.active': {
         animation: `${impactRipple} 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards`,
       },
+      '& .impact-ring.r2.active': {
+        animationDelay: '0.18s',
+      },
       '& .waste-particle.drop-wet': {
         animation: `${dropWet} 1.2s cubic-bezier(0.32, 0.08, 0.24, 1) forwards`,
       },
       '& .waste-particle.drop-dry': {
         animation: `${dropDry} 1.2s cubic-bezier(0.32, 0.08, 0.24, 1) forwards`,
+      },
+      '& .route-chevron.left.active': {
+        animation: `${chevronFlowLeft} 0.9s ease-in-out infinite`,
+      },
+      '& .route-chevron.right.active': {
+        animation: `${chevronFlowRight} 0.9s ease-in-out infinite`,
+      },
+      '& .route-chevron.delay': {
+        animationDelay: '-0.3s',
+      },
+      '& .spine-bus.active': {
+        animation: `${busDashMarch} 1.1s linear infinite`,
+      },
+      '& .spine-dot.active': {
+        animation: `${spineDotTravel} 2.1s linear infinite`,
+      },
+      '& .spine-dot.active.d2': {
+        animationDelay: '-1.05s',
+      },
+      '& .threshold-rule.hot, & .threshold-rule.alarm': {
+        animation: `${busDashMarch} 1.8s linear infinite`,
       },
     },
   },

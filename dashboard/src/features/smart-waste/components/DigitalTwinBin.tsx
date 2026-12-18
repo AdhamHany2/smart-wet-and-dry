@@ -43,16 +43,26 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
 
   const angle = telemetry.servoPos === 1 ? -32 : telemetry.servoPos === 2 ? 32 : 0;
   const degLabel = telemetry.servoPos === 1 ? '30 DEG' : telemetry.servoPos === 2 ? '150 DEG' : '90 DEG';
+  const isSystemRunning = telemetry.systemActive === 1;
 
   const maxH = 128;
   const wetOffset = Math.round(maxH - (telemetry.wetFill / 100) * maxH);
   const dryOffset = Math.round(maxH - (telemetry.dryFill / 100) * maxH);
+  const thresholdY = 132 + ((100 - alertThreshold) / 100) * maxH;
 
   const warnLevel = Math.max(50, alertThreshold - 15);
   const wetLedClass =
     telemetry.wetFill >= alertThreshold ? 'alarm' : telemetry.wetFill >= warnLevel ? 'warn' : 'normal-wet';
   const dryLedClass =
     telemetry.dryFill >= alertThreshold ? 'alarm' : telemetry.dryFill >= warnLevel ? 'warn' : 'normal-dry';
+
+  const wetRuleClass =
+    telemetry.wetFill >= alertThreshold ? 'alarm' : telemetry.wetFill >= warnLevel ? 'hot' : '';
+  const dryRuleClass =
+    telemetry.dryFill >= alertThreshold ? 'alarm' : telemetry.dryFill >= warnLevel ? 'hot' : '';
+
+  const routingWet = telemetry.servoPos === 1 || animState === 'wet';
+  const routingDry = telemetry.servoPos === 2 || animState === 'dry';
 
   return (
     <Box sx={digitalTwinStyles.container}>
@@ -82,7 +92,7 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
         />
         <rect x="18" y="50" width="384" height="8" rx="3" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.hairline} />
 
-        {/* Intake Chute & IR Gate */}
+        {/* Intake Chute & Ultrasonic US-1 Gate */}
         <path
           d="M156 10 L264 10 L248 54 L172 54 Z"
           fill={DESIGN_TOKENS.recessed}
@@ -112,6 +122,15 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
           y2="36"
           className={`ir-scan-beam ${animState !== 'idle' ? 'scanning' : ''}`}
         />
+        {/* Live Inlet Ultrasonic #1 Sonar Pulses */}
+        <path
+          d="M 200 39 Q 210 44 220 39"
+          className={`inlet-sonar ${animState !== 'idle' ? 'busy' : ''}`}
+        />
+        <path
+          d="M 195 44 Q 210 50 225 44"
+          className={`inlet-sonar s2 ${animState !== 'idle' ? 'busy' : ''}`}
+        />
 
         {/* Diverter Chamber + Signature Servo Protractor Arc & Sweep Needle */}
         <path
@@ -140,6 +159,24 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
         <text x="266" y="96" textAnchor="start" fill={DESIGN_TOKENS.ash} fontFamily={DESIGN_TOKENS.monoFont} fontSize="7.5">
           150°
         </text>
+
+        {/* Directional Routing Chevrons (Wet Left / Dry Right) */}
+        <path
+          d="M 164 103 L 157 109 L 164 115"
+          className={`route-chevron left ${routingWet ? 'active' : ''}`}
+        />
+        <path
+          d="M 155 103 L 148 109 L 155 115"
+          className={`route-chevron left delay ${routingWet ? 'active' : ''}`}
+        />
+        <path
+          d="M 256 103 L 263 109 L 256 115"
+          className={`route-chevron right ${routingDry ? 'active' : ''}`}
+        />
+        <path
+          d="M 265 103 L 272 109 L 265 115"
+          className={`route-chevron right delay ${routingDry ? 'active' : ''}`}
+        />
 
         {/* Falling Parcel */}
         <g className={`waste-particle ${animState === 'wet' ? 'drop-wet' : animState === 'dry' ? 'drop-dry' : ''}`}>
@@ -191,7 +228,18 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
           <circle cx="0" cy="0" r="1.8" fill={DESIGN_TOKENS.chalk} />
         </g>
 
-        {/* Center Monospace Telemetry Spine */}
+        {/* Center Monospace Telemetry Spine + Live Animated Data Bus */}
+        <path
+          d="M 178 154 L 178 216"
+          className={`spine-bus ${isSystemRunning ? 'active' : ''}`}
+        />
+        <path
+          d="M 242 154 L 242 216"
+          className={`spine-bus ${isSystemRunning ? 'active' : ''}`}
+        />
+        <circle cx="178" cy="155" r="2.1" className={`spine-dot ${isSystemRunning ? 'active' : ''}`} />
+        <circle cx="242" cy="155" r="2.1" className={`spine-dot d2 ${isSystemRunning ? 'active' : ''}`} />
+
         <rect
           x="182"
           y="148"
@@ -218,12 +266,12 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
           x="210"
           y="183"
           textAnchor="middle"
-          fill={telemetry.systemActive === 1 ? DESIGN_TOKENS.verdigris : DESIGN_TOKENS.brickAlert}
+          fill={isSystemRunning ? DESIGN_TOKENS.verdigris : DESIGN_TOKENS.brickAlert}
           fontFamily={DESIGN_TOKENS.monoFont}
           fontSize="9"
           fontWeight="700"
         >
-          {telemetry.systemActive === 1 ? 'RUN' : 'PAUSE'}
+          {isSystemRunning ? 'RUN' : 'PAUSE'}
         </text>
         <text
           x="210"
@@ -278,7 +326,9 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
             <circle cx="118" cy="196" r="3.4" className="bubble b2" />
             <circle cx="148" cy="170" r="2.4" className="bubble b3" />
           </g>
-          {/* Meniscus Impact Ripple */}
+          {/* Threshold Rule Line */}
+          <line x1="40" y1={thresholdY} x2="176" y2={thresholdY} className={`threshold-rule ${wetRuleClass}`} />
+          {/* Twin Meniscus Impact Ripples */}
           <circle
             cx="108"
             cy={Math.max(146, Math.min(248, 132 + wetOffset))}
@@ -287,6 +337,15 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
             stroke={DESIGN_TOKENS.chalk}
             strokeWidth="2"
             className={`impact-ring ${impactSide === 'wet' ? 'active' : ''}`}
+          />
+          <circle
+            cx="108"
+            cy={Math.max(146, Math.min(248, 132 + wetOffset))}
+            r="12"
+            fill="none"
+            stroke={DESIGN_TOKENS.steelWet}
+            strokeWidth="1.5"
+            className={`impact-ring r2 ${impactSide === 'wet' ? 'active' : ''}`}
           />
           {/* Ultrasonic Module */}
           <rect x="88" y="133" width="40" height="8" rx="2" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.hairline} />
@@ -330,8 +389,14 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
             <rect x="244" y="132" width="136" height="138" fill={DESIGN_TOKENS.stoneDry} opacity="0.72" />
             <rect x="244" y="132" width="136" height="138" fill="url(#dryHatch)" />
             <line x1="244" y1="133" x2="380" y2="133" stroke={DESIGN_TOKENS.chalk} strokeWidth="2" opacity="0.7" />
+            {/* Animated Dry Chamber Granular Indicators */}
+            <rect x="272" y="146" width="6" height="4" rx="1" fill={DESIGN_TOKENS.chalk} className="dry-chip" />
+            <rect x="310" y="158" width="7" height="4" rx="1" fill={DESIGN_TOKENS.chalk} className="dry-chip c2" />
+            <rect x="344" y="149" width="5" height="4" rx="1" fill={DESIGN_TOKENS.chalk} className="dry-chip c3" />
           </g>
-          {/* Impact Ripple */}
+          {/* Threshold Rule Line */}
+          <line x1="244" y1={thresholdY} x2="380" y2={thresholdY} className={`threshold-rule ${dryRuleClass}`} />
+          {/* Twin Impact Ripples */}
           <circle
             cx="312"
             cy={Math.max(146, Math.min(248, 132 + dryOffset))}
@@ -340,6 +405,15 @@ const DigitalTwinBinComponent: React.FC<DigitalTwinBinProps> = ({ telemetry, ale
             stroke={DESIGN_TOKENS.chalk}
             strokeWidth="2"
             className={`impact-ring ${impactSide === 'dry' ? 'active' : ''}`}
+          />
+          <circle
+            cx="312"
+            cy={Math.max(146, Math.min(248, 132 + dryOffset))}
+            r="12"
+            fill="none"
+            stroke={DESIGN_TOKENS.stoneDry}
+            strokeWidth="1.5"
+            className={`impact-ring r2 ${impactSide === 'dry' ? 'active' : ''}`}
           />
           <rect x="292" y="133" width="40" height="8" rx="2" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.hairline} />
           <circle cx="302" cy="137" r="2.5" fill={DESIGN_TOKENS.ash} />

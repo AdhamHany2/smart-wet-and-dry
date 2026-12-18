@@ -18,6 +18,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { keyframes } from '@mui/system';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -43,6 +44,21 @@ interface BlynkSettingsPageProps {
   onSendTestAlert: () => void;
   onSave: (nextConfig: BlynkConfig) => void;
 }
+
+const busFlowForward = keyframes`
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+`;
+
+const busFlowReverse = keyframes`
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 24; }
+`;
+
+const mcuHeartbeat = keyframes`
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  50% { transform: scale(1.45); opacity: 1; }
+`;
 
 const BLYNK_SERVERS = [
   { value: 'blynk.cloud', label: 'blynk.cloud (Auto / Global)' },
@@ -471,6 +487,85 @@ export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
           </Typography>
 
           <Divider />
+
+          {/* Animated Hardware Bus Schematic SVG */}
+          <Box
+            sx={{
+              mt: 1.75,
+              mb: 1.75,
+              p: 1.25,
+              borderRadius: 2,
+              bgcolor: DESIGN_TOKENS.obsidian,
+              border: `1px solid ${DESIGN_TOKENS.hairline}`,
+              '& svg': { width: '100%', height: 126, display: 'block' },
+              '& .bus-line': {
+                fill: 'none',
+                strokeDasharray: '6 4',
+                strokeWidth: 1.6,
+              },
+              '& .mcu-led': {
+                transformBox: 'fill-box',
+                transformOrigin: 'center',
+              },
+              '@media (prefers-reduced-motion: no-preference)': {
+                '& .bus-line.forward': {
+                  animation: `${busFlowForward} 1.4s linear infinite`,
+                },
+                '& .bus-line.reverse': {
+                  animation: `${busFlowReverse} 1.4s linear infinite`,
+                },
+                '& .mcu-led': {
+                  animation: `${mcuHeartbeat} 1.6s ease-in-out infinite`,
+                },
+              },
+            }}
+          >
+            <svg viewBox="0 0 420 126" role="img" aria-label="Sensor to MCU to Cloud Signal Schematic">
+              {/* Left Sensor & Actuator Blocks */}
+              <rect x="8" y="10" width="110" height="28" rx="5" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.steelWet} strokeWidth="1" />
+              <text x="63" y="27" textAnchor="middle" fill={DESIGN_TOKENS.chalk} fontFamily={DESIGN_TOKENS.monoFont} fontSize="8.5" fontWeight="700">
+                3x HC-SR04 (US)
+              </text>
+
+              <rect x="8" y="49" width="110" height="28" rx="5" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.verdigris} strokeWidth="1" />
+              <text x="63" y="66" textAnchor="middle" fill={DESIGN_TOKENS.chalk} fontFamily={DESIGN_TOKENS.monoFont} fontSize="8.5" fontWeight="700">
+                MOISTURE (A0)
+              </text>
+
+              <rect x="8" y="88" width="110" height="28" rx="5" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.ochreWarn} strokeWidth="1" />
+              <text x="63" y="105" textAnchor="middle" fill={DESIGN_TOKENS.chalk} fontFamily={DESIGN_TOKENS.monoFont} fontSize="8.5" fontWeight="700">
+                SG90 SERVO (D8)
+              </text>
+
+              {/* Center MCU Node */}
+              <rect x="166" y="28" width="88" height="70" rx="7" fill={DESIGN_TOKENS.graphite} stroke={DESIGN_TOKENS.verdigris} strokeWidth="1.4" />
+              <circle cx="242" cy="39" r="3" fill={DESIGN_TOKENS.verdigris} className="mcu-led" />
+              <text x="210" y="59" textAnchor="middle" fill={DESIGN_TOKENS.chalk} fontFamily={DESIGN_TOKENS.monoFont} fontSize="9.5" fontWeight="700">
+                UNO / ESP32
+              </text>
+              <text x="210" y="74" textAnchor="middle" fill={DESIGN_TOKENS.ash} fontFamily={DESIGN_TOKENS.monoFont} fontSize="7.5">
+                CONTROLLER
+              </text>
+
+              {/* Right Cloud / USB Node */}
+              <rect x="302" y="28" width="110" height="70" rx="7" fill={DESIGN_TOKENS.recessed} stroke={DESIGN_TOKENS.hairline} strokeWidth="1.2" />
+              <text x="357" y="58" textAnchor="middle" fill={DESIGN_TOKENS.verdigris} fontFamily={DESIGN_TOKENS.monoFont} fontSize="9" fontWeight="700">
+                USB / BLYNK
+              </text>
+              <text x="357" y="74" textAnchor="middle" fill={DESIGN_TOKENS.ash} fontFamily={DESIGN_TOKENS.monoFont} fontSize="7.8">
+                PINS V0 - V9
+              </text>
+
+              {/* Animated Signal Bus Traces */}
+              <path d="M 118 24 L 142 24 L 142 46 L 166 46" stroke={DESIGN_TOKENS.steelWet} className="bus-line forward" />
+              <path d="M 118 63 L 166 63" stroke={DESIGN_TOKENS.verdigris} className="bus-line forward" />
+              <path d="M 166 84 L 142 84 L 142 102 L 118 102" stroke={DESIGN_TOKENS.ochreWarn} className="bus-line reverse" />
+
+              {/* Bi-directional Link MCU <-> Cloud/USB */}
+              <path d="M 254 54 L 302 54" stroke={DESIGN_TOKENS.verdigris} className="bus-line forward" />
+              <path d="M 302 72 L 254 72" stroke={DESIGN_TOKENS.stoneDry} className="bus-line reverse" />
+            </svg>
+          </Box>
 
           <Box sx={{ overflowX: 'auto' }}>
             <Stack divider={<Divider />}>

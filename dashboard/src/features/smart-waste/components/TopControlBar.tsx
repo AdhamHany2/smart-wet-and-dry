@@ -29,6 +29,11 @@ const syncPulse = keyframes`
   50% { transform: scale(1.35); opacity: 1; }
 `;
 
+const rotorCycle = keyframes`
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+`;
+
 const bellRing = keyframes`
   0%, 80%, 100% { transform: rotate(0deg); }
   84% { transform: rotate(12deg); }
@@ -108,7 +113,15 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
             border: `1px solid ${DESIGN_TOKENS.hairline}`,
           }}
         >
-          <RecyclingIcon sx={{ color: 'primary.main', fontSize: 24 }} />
+          <RecyclingIcon
+            sx={{
+              color: 'primary.main',
+              fontSize: 24,
+              '@media (prefers-reduced-motion: no-preference)': {
+                animation: statusMeta.active ? `${rotorCycle} 16s linear infinite` : 'none',
+              },
+            }}
+          />
         </Box>
         <Box>
           <Typography variant="h6" fontSize="1.05rem" sx={{ lineHeight: 1.25 }}>

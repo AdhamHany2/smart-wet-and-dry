@@ -1,5 +1,6 @@
 import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertTitle, Box, Button, Container, Grid, Paper, Stack, Typography } from '@mui/material';
+import { keyframes } from '@mui/system';
 import { useQueryClient } from '@tanstack/react-query';
 import SuspenseLoader from '~components/SuspenseLoader/SuspenseLoader';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
@@ -25,6 +26,16 @@ import type {
   DashboardPage,
   LangCode,
 } from '~features/smart-waste/types';
+
+const previewPing = keyframes`
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(2.4); opacity: 0; }
+`;
+
+const previewDash = keyframes`
+  0% { stroke-dashoffset: 18; }
+  100% { stroke-dashoffset: 0; }
+`;
 
 // Lazy-load secondary pages per frontend-expert guidelines
 const AnalyticsPage = lazy(() => import('~features/smart-waste/components/AnalyticsPage'));
@@ -230,6 +241,26 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
 
   const recentLogs = useMemo(() => telemetry.logs.slice(0, 4), [telemetry.logs]);
 
+  const previewChart = useMemo(() => {
+    const pts = telemetry.history.length >= 2
+      ? telemetry.history.slice(-14)
+      : [{ time: '00:00', wet: telemetry.wetFill, dry: telemetry.dryFill }, { time: '00:01', wet: telemetry.wetFill, dry: telemetry.dryFill }];
+    const buildPoly = (key: 'wet' | 'dry') =>
+      pts.map((p, i) => {
+        const x = 6 + (i / (pts.length - 1)) * 228;
+        const y = 52 - (Math.max(0, Math.min(100, p[key])) / 100) * 44;
+        return { x, y };
+      });
+    const wet = buildPoly('wet');
+    const dry = buildPoly('dry');
+    return {
+      wetPoints: wet.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
+      dryPoints: dry.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
+      wetLast: wet[wet.length - 1],
+      dryLast: dry[dry.length - 1],
+    };
+  }, [telemetry.dryFill, telemetry.history, telemetry.wetFill]);
+
   return (
     <Box sx={{ py: { xs: 2, md: 3 }, minHeight: '100dvh' }}>
       <Container maxWidth={false} sx={{ maxWidth: 1400 }}>
@@ -324,6 +355,57 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
                           {strings.allFilter}
                         </Button>
                       </Stack>
+
+                      {/* Live Mini Dual-Curve Telemetry Preview */}
+                      <Box
+                        sx={{
+                          p: 1,
+                          borderRadius: 1.5,
+                          bgcolor: DESIGN_TOKENS.obsidian,
+                          border: `1px solid ${DESIGN_TOKENS.hairline}`,
+                          '& svg': { width: '100%', height: 60, display: 'block', overflow: 'visible' },
+                          '& .mini-ping': { transformBox: 'fill-box', transformOrigin: 'center' },
+                          '@media (prefers-reduced-motion: no-preference)': {
+                            '& .mini-ping': { animation: `${previewPing} 2.1s ease-out infinite` },
+                            '& .mini-ping.dry': { animationDelay: '0.7s' },
+                            '& .mini-thresh': { animation: `${previewDash} 1.6s linear infinite` },
+                          },
+                        }}
+                      >
+                        <svg viewBox="0 0 240 60" aria-label={strings.chartTitle}>
+                          <line
+                            x1="4"
+                            y1={52 - (config.alertThreshold / 100) * 44}
+                            x2="236"
+                            y2={52 - (config.alertThreshold / 100) * 44}
+                            stroke={DESIGN_TOKENS.ochreWarn}
+                            strokeWidth="1"
+                            strokeDasharray="4 4"
+                            className="mini-thresh"
+                            opacity="0.7"
+                          />
+                          <polyline
+                            fill="none"
+                            stroke={DESIGN_TOKENS.steelWet}
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            points={previewChart.wetPoints}
+                          />
+                          <polyline
+                            fill="none"
+                            stroke={DESIGN_TOKENS.stoneDry}
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            points={previewChart.dryPoints}
+                          />
+                          <circle cx={previewChart.wetLast.x} cy={previewChart.wetLast.y} r="3" fill={DESIGN_TOKENS.steelWet} className="mini-ping" />
+                          <circle cx={previewChart.wetLast.x} cy={previewChart.wetLast.y} r="2.8" fill={DESIGN_TOKENS.steelWet} />
+                          <circle cx={previewChart.dryLast.x} cy={previewChart.dryLast.y} r="3" fill={DESIGN_TOKENS.stoneDry} className="mini-ping dry" />
+                          <circle cx={previewChart.dryLast.x} cy={previewChart.dryLast.y} r="2.8" fill={DESIGN_TOKENS.stoneDry} />
+                        </svg>
+                      </Box>
 
                       {recentLogs.map((entry) => (
                         <Box
