@@ -1,0 +1,418 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  Divider,
+  Grid,
+  IconButton,
+  InputAdornment,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import WifiFindIcon from '@mui/icons-material/WifiFind';
+import SaveIcon from '@mui/icons-material/Save';
+import { DESIGN_TOKENS } from '@/theme/theme';
+import {
+  checkHardwareConnected,
+  DEFAULT_PINS,
+} from '~features/smart-waste/api/smartWasteApi';
+import type { BlynkConfig, VirtualPinMap } from '~features/smart-waste/types';
+import type { DashboardStrings } from '~features/smart-waste/helpers/i18n';
+
+interface BlynkSettingsPageProps {
+  config: BlynkConfig;
+  strings: DashboardStrings;
+  onSave: (nextConfig: BlynkConfig) => void;
+}
+
+const BLYNK_SERVERS = [
+  { value: 'blynk.cloud', label: 'blynk.cloud (Auto / Global)' },
+  { value: 'fra1.blynk.cloud', label: 'fra1.blynk.cloud (Europe - Frankfurt)' },
+  { value: 'lon1.blynk.cloud', label: 'lon1.blynk.cloud (Europe - London)' },
+  { value: 'ny3.blynk.cloud', label: 'ny3.blynk.cloud (US - New York)' },
+  { value: 'sgp1.blynk.cloud', label: 'sgp1.blynk.cloud (Asia - Singapore)' },
+  { value: 'blr1.blynk.cloud', label: 'blr1.blynk.cloud (Asia - Bangalore)' },
+];
+
+const WIRING_ROWS = [
+  { part: 'Inlet Ultrasonic #1 TRIG/ECHO', uno: '12 / 11', esp32: '32 / 34', esp8266: 'D7 / D2' },
+  { part: 'Wet Ultrasonic #2 TRIG/ECHO', uno: '10 / 9', esp32: '25 / 26', esp8266: 'D0 / D5' },
+  { part: 'Dry Ultrasonic #3 TRIG/ECHO', uno: '7 / 6', esp32: '27 / 14', esp8266: 'D4 / D6' },
+  { part: 'Soil Moisture Sensor (AO)', uno: 'A0', esp32: 'GPIO 35', esp8266: 'A0' },
+  { part: 'Servo Diverter PWM', uno: 'Pin 8', esp32: 'GPIO 13', esp8266: 'D1 (GPIO5)' },
+];
+
+export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
+  config,
+  strings,
+  onSave,
+}) => {
+  const [authToken, setAuthToken] = useState(config.authToken);
+  const [server, setServer] = useState(config.server);
+  const [pollInterval, setPollInterval] = useState(config.pollInterval);
+  const [alertThreshold, setAlertThreshold] = useState(config.alertThreshold);
+  const [pins, setPins] = useState<VirtualPinMap>(config.pins);
+  const [showToken, setShowToken] = useState(false);
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ severity: 'success' | 'warning' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    setAuthToken(config.authToken);
+    setServer(config.server);
+    setPollInterval(config.pollInterval);
+    setAlertThreshold(config.alertThreshold);
+    setPins(config.pins);
+  }, [config]);
+
+  const handleTestConnection = async () => {
+    const token = authToken.trim();
+    if (!token) {
+      setStatusMsg({
+        severity: 'warning',
+        text: config.lang === 'ar' ? 'يرجى إدخال Auth Token أولاً.' : 'Please enter an Auth Token first.',
+      });
+      return;
+    }
+
+    try {
+      const online = await checkHardwareConnected(server, token);
+      if (online) {
+        setStatusMsg({
+          severity: 'success',
+          text:
+            config.lang === 'ar'
+              ? 'التوكن صحيح والجهاز متصل حالياً (Online).'
+              : 'Token valid and device is currently Online.',
+        });
+      } else {
+        setStatusMsg({
+          severity: 'warning',
+          text:
+            config.lang === 'ar'
+              ? 'التوكن مقبول لكن الميكروكنترولر غير متصل حالياً (Offline).'
+              : 'Token accepted, but hardware device is currently Offline.',
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Connection failed';
+      setStatusMsg({ severity: 'error', text: message });
+    }
+  };
+
+  const handleCopyLink = async () => {
+    const token = authToken.trim();
+    if (!token) {
+      setStatusMsg({
+        severity: 'warning',
+        text:
+          config.lang === 'ar'
+            ? 'أدخل Auth Token أولاً لإنشاء رابط الربط المباشر.'
+            : 'Enter an Auth Token first to generate a share link.',
+      });
+      return;
+    }
+
+    const shareUrl = new URL(window.location.href);
+    shareUrl.searchParams.set('token', token);
+    shareUrl.searchParams.set('server', server);
+    const linkText = shareUrl.toString();
+
+    try {
+      await navigator.clipboard.writeText(linkText);
+      setStatusMsg({
+        severity: 'success',
+        text:
+          config.lang === 'ar'
+            ? 'تم نسخ رابط الربط المباشر. يمكنك فتحه مباشرة أو إرساله للفريق.'
+            : 'Shareable live link copied to clipboard.',
+      });
+    } catch {
+      setStatusMsg({ severity: 'warning', text: linkText });
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (alertThreshold < 50 || alertThreshold > 100) {
+      setThresholdError(
+        config.lang === 'ar' ? 'القيمة يجب أن تكون بين 50 و 100.' : 'Threshold must be between 50 and 100.',
+      );
+      return;
+    }
+    setThresholdError(null);
+    const trimmed = authToken.trim();
+    onSave({
+      ...config,
+      authToken: trimmed,
+      server,
+      pollInterval: Number(pollInterval) || 3000,
+      alertThreshold: Math.max(50, Math.min(100, Number(alertThreshold) || 85)),
+      connectionMode: trimmed ? 'live' : config.connectionMode,
+      pins,
+    });
+  };
+
+  const pinFields: { key: keyof VirtualPinMap; label: string }[] = [
+    { key: 'wetFill', label: 'Wet Fill' },
+    { key: 'dryFill', label: 'Dry Fill' },
+    { key: 'moisture', label: 'Moisture' },
+    { key: 'lastType', label: 'Last Type' },
+    { key: 'mode', label: 'Mode' },
+    { key: 'servoPos', label: 'Servo Pos' },
+    { key: 'systemActive', label: 'System Active' },
+    { key: 'wetCount', label: 'Wet Count' },
+    { key: 'dryCount', label: 'Dry Count' },
+    { key: 'reset', label: 'Reset Trigger' },
+  ];
+
+  return (
+    <Grid container spacing={2.25} alignItems="flex-start">
+      <Grid size={{ xs: 12, lg: 7 }}>
+        <Paper sx={{ p: 2.5 }}>
+          <Typography variant="h6" fontSize="1.05rem" mb={2}>
+            {strings.modalTitle}
+          </Typography>
+          <Divider sx={{ mb: 2.25 }} />
+
+          <form onSubmit={handleSubmit}>
+            <Stack spacing={2.25}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                <Typography component="label" htmlFor="blynk-token-input" variant="body2" fontWeight={700}>
+                  {strings.authTokenLabel}
+                </Typography>
+                <TextField
+                  id="blynk-token-input"
+                  type={showToken ? 'text' : 'password'}
+                  value={authToken}
+                  onChange={(e) => setAuthToken(e.target.value)}
+                  placeholder="BLYNK_AUTH_TOKEN"
+                  fullWidth
+                  slotProps={{
+                    input: {
+                      sx: { fontFamily: DESIGN_TOKENS.monoFont, bgcolor: DESIGN_TOKENS.recessed },
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            aria-label={showToken ? 'Hide token' : 'Show token'}
+                            onClick={() => setShowToken((p) => !p)}
+                            edge="end"
+                          >
+                            {showToken ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <Typography variant="caption" color="text.secondary">
+                  {strings.authTokenHint}
+                </Typography>
+              </Box>
+
+              <Grid container spacing={1.5}>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                    <Typography component="label" htmlFor="blynk-server-select" variant="body2" fontWeight={700}>
+                      {strings.serverLabel}
+                    </Typography>
+                    <TextField
+                      id="blynk-server-select"
+                      select
+                      value={server}
+                      onChange={(e) => setServer(e.target.value)}
+                      fullWidth
+                      slotProps={{ input: { sx: { bgcolor: DESIGN_TOKENS.recessed } } }}
+                    >
+                      {BLYNK_SERVERS.map((s) => (
+                        <MenuItem key={s.value} value={s.value}>
+                          {s.label}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Box>
+                </Grid>
+
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                    <Typography component="label" htmlFor="blynk-interval-select" variant="body2" fontWeight={700}>
+                      {strings.intervalLabel}
+                    </Typography>
+                    <TextField
+                      id="blynk-interval-select"
+                      select
+                      value={pollInterval}
+                      onChange={(e) => setPollInterval(Number(e.target.value))}
+                      fullWidth
+                      slotProps={{
+                        input: { sx: { fontFamily: DESIGN_TOKENS.monoFont, bgcolor: DESIGN_TOKENS.recessed } },
+                      }}
+                    >
+                      <MenuItem value={2000}>2s (2000ms)</MenuItem>
+                      <MenuItem value={3000}>3s (3000ms)</MenuItem>
+                      <MenuItem value={5000}>5s (5000ms)</MenuItem>
+                      <MenuItem value={10000}>10s (10000ms)</MenuItem>
+                    </TextField>
+                  </Box>
+                </Grid>
+              </Grid>
+
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                <Typography component="label" htmlFor="blynk-threshold-input" variant="body2" fontWeight={700}>
+                  {strings.thresholdLabel}
+                </Typography>
+                <TextField
+                  id="blynk-threshold-input"
+                  type="number"
+                  value={alertThreshold}
+                  onChange={(e) => setAlertThreshold(Number(e.target.value))}
+                  error={Boolean(thresholdError)}
+                  fullWidth
+                  slotProps={{
+                    htmlInput: { min: 50, max: 100 },
+                    input: { sx: { fontFamily: DESIGN_TOKENS.monoFont, bgcolor: DESIGN_TOKENS.recessed } },
+                  }}
+                />
+                {thresholdError && (
+                  <Typography variant="caption" color="error.main">
+                    {thresholdError}
+                  </Typography>
+                )}
+              </Box>
+
+              <Accordion sx={{ bgcolor: DESIGN_TOKENS.recessed, borderRadius: '8px !important' }}>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Typography variant="body2" fontWeight={700}>
+                    {strings.pinMappingTitle}
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Grid container spacing={1.25}>
+                    {pinFields.map((pf) => (
+                      <Grid key={pf.key} size={{ xs: 6 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                          <Typography component="label" variant="caption" color="text.secondary" fontWeight={700}>
+                            {pf.label}
+                          </Typography>
+                          <TextField
+                            size="small"
+                            value={pins[pf.key]}
+                            onChange={(e) =>
+                              setPins((prev) => ({
+                                ...prev,
+                                [pf.key]: e.target.value,
+                              }))
+                            }
+                            slotProps={{
+                              input: { sx: { fontFamily: DESIGN_TOKENS.monoFont, bgcolor: DESIGN_TOKENS.graphite } },
+                            }}
+                            fullWidth
+                          />
+                        </Box>
+                      </Grid>
+                    ))}
+                  </Grid>
+                  <Button size="small" sx={{ mt: 1.5 }} onClick={() => setPins({ ...DEFAULT_PINS })}>
+                    {strings.resetPins}
+                  </Button>
+                </AccordionDetails>
+              </Accordion>
+
+              {statusMsg && <Alert severity={statusMsg.severity}>{statusMsg.text}</Alert>}
+
+              <Stack direction="row" flexWrap="wrap" justifyContent="flex-end" gap={1}>
+                <Button variant="outlined" startIcon={<ContentCopyIcon />} onClick={handleCopyLink}>
+                  {strings.copyLink}
+                </Button>
+                <Button variant="outlined" startIcon={<WifiFindIcon />} onClick={handleTestConnection}>
+                  {strings.testConn}
+                </Button>
+                <Button type="submit" variant="contained" startIcon={<SaveIcon />}>
+                  {strings.saveApply}
+                </Button>
+              </Stack>
+            </Stack>
+          </form>
+        </Paper>
+      </Grid>
+
+      <Grid size={{ xs: 12, lg: 5 }}>
+        <Paper sx={{ p: 2.5 }}>
+          <Typography variant="h6" fontSize="1.05rem">
+            {strings.wiringTitle}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" mb={1.5}>
+            {strings.wiringSub}
+          </Typography>
+
+          <Divider />
+
+          <Box sx={{ overflowX: 'auto' }}>
+            <Stack divider={<Divider />}>
+              {WIRING_ROWS.map((row) => (
+                <Stack
+                  key={row.part}
+                  direction="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  gap={1}
+                  sx={{ py: 1.25 }}
+                >
+                  <Typography variant="body2" fontWeight={600}>
+                    {row.part}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontFamily: DESIGN_TOKENS.monoFont, color: DESIGN_TOKENS.verdigris }}
+                  >
+                    Uno: {row.uno} | ESP32: {row.esp32} | 8266: {row.esp8266}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+
+          <Divider sx={{ my: 2 }} />
+
+          <Typography variant="subtitle2" fontWeight={700} mb={1}>
+            {strings.pinContractTitle}
+          </Typography>
+          <Grid container spacing={1}>
+            {pinFields.map((pf) => (
+              <Grid key={`ref-${pf.key}`} size={{ xs: 6 }}>
+                <Stack
+                  direction="row"
+                  justifyContent="space-between"
+                  sx={{
+                    px: 1.25,
+                    py: 0.75,
+                    borderRadius: 1,
+                    bgcolor: DESIGN_TOKENS.recessed,
+                    border: `1px solid ${DESIGN_TOKENS.hairline}`,
+                    fontFamily: DESIGN_TOKENS.monoFont,
+                    fontSize: 12,
+                  }}
+                >
+                  <span>{pf.label}</span>
+                  <strong style={{ color: DESIGN_TOKENS.verdigris }}>{pins[pf.key]}</strong>
+                </Stack>
+              </Grid>
+            ))}
+          </Grid>
+        </Paper>
+      </Grid>
+    </Grid>
+  );
+};
+
+export default BlynkSettingsPage;

@@ -1,0 +1,27 @@
+# Secrets & local env
+.env
+.env.*
+*.local
+
+# Vercel local metadata
+.vercel/
+
+# Dependencies & build outputs
+node_modules/
+dashboard/dist/
+
+# Packaged archives
+*.zip
+
+# Local agent skill caches
+.agent/
+.agents/
+
+# Legacy unused prototype files (replaced by React/MUI dashboard & standalone index.html)
+/app.js
+/styles.css
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+*.log
