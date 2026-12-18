@@ -5,6 +5,25 @@ export type ServoPosition = 0 | 1 | 2; // 0 = Center, 1 = Wet, 2 = Dry
 export type SystemPower = 0 | 1; // 1 = Active, 0 = Paused
 export type LogCategory = 'INFO' | 'CMD' | 'ALERT' | 'API';
 export type WasteType = 'Wet' | 'Dry' | 'Idle';
+export type NotificationSeverity = 'error' | 'warning' | 'success' | 'info';
+export type NotificationCategory = 'capacity' | 'connection' | 'system';
+
+export interface NotificationPreferences {
+  browserPushEnabled: boolean;
+  soundEnabled: boolean;
+  notifyNearFull: boolean;
+  notifyOnConnectionChange: boolean;
+}
+
+export interface DashboardNotification {
+  id: string;
+  severity: NotificationSeverity;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  time: string;
+  read: boolean;
+}
 
 export interface VirtualPinMap {
   wetFill: string;
@@ -27,6 +46,7 @@ export interface BlynkConfig {
   connectionMode: ConnectionMode;
   lang: LangCode;
   pins: VirtualPinMap;
+  notifications: NotificationPreferences;
 }
 
 export interface HistoryPoint {

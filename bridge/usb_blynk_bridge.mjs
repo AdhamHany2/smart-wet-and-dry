@@ -4,6 +4,7 @@ import { ReadlineParser } from '@serialport/parser-readline';
 const token = (process.env.BLYNK_AUTH_TOKEN || process.argv[2] || '').trim();
 const server = (process.env.BLYNK_SERVER || process.argv[3] || 'blynk.cloud').trim();
 const forcedPort = (process.env.COM_PORT || process.argv[4] || '').trim();
+const ALERT_THRESHOLD = Math.max(50, Math.min(100, Number(process.env.ALERT_THRESHOLD) || 85));
 
 if (!token) {
   console.error('Missing BLYNK_AUTH_TOKEN.');
@@ -43,6 +44,23 @@ async function pushBlynkTelemetry(data) {
   }
 }
 
+async function triggerBlynkEvent(code, description) {
+  try {
+    const url = `${baseUrl}/logEvent?token=${encodeURIComponent(token)}&code=${encodeURIComponent(code)}&description=${encodeURIComponent(description)}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      const body = await res.text();
+      console.warn(
+        `[BRIDGE ALERT] Blynk logEvent("${code}") skipped (${res.status}): ${body}. Ensure event "${code}" exists in Blynk Console -> Events.`,
+      );
+      return;
+    }
+    console.log(`[BRIDGE ALERT] Sent Blynk push event "${code}": ${description}`);
+  } catch (err) {
+    console.warn(`[BRIDGE ALERT] Failed to send Blynk event "${code}": ${err.message}`);
+  }
+}
+
 async function main() {
   const portPath = await detectArduinoPort();
   console.log(`[BRIDGE] Connecting to Arduino Uno on ${portPath} @ 115200 baud...`);
@@ -55,6 +73,8 @@ async function main() {
   let lastServo = null;
   let lastPower = null;
   let lastPushMs = 0;
+  let wetAlertSent = false;
+  let dryAlertSent = false;
 
   const sendSerial = (line) => {
     port.write(`${line}\n`);
@@ -66,6 +86,29 @@ async function main() {
     try {
       const data = JSON.parse(line);
       const now = Date.now();
+      const wetFill = Number(data.wetFill ?? 0);
+      const dryFill = Number(data.dryFill ?? 0);
+
+      if (wetFill >= ALERT_THRESHOLD && !wetAlertSent) {
+        wetAlertSent = true;
+        await triggerBlynkEvent(
+          'bin_full',
+          `Wet Bin is ${wetFill.toFixed(1)}% full (Threshold: ${ALERT_THRESHOLD}%). Please empty!`,
+        );
+      } else if (wetFill < ALERT_THRESHOLD - 10) {
+        wetAlertSent = false;
+      }
+
+      if (dryFill >= ALERT_THRESHOLD && !dryAlertSent) {
+        dryAlertSent = true;
+        await triggerBlynkEvent(
+          'bin_full',
+          `Dry Bin is ${dryFill.toFixed(1)}% full (Threshold: ${ALERT_THRESHOLD}%). Please empty!`,
+        );
+      } else if (dryFill < ALERT_THRESHOLD - 10) {
+        dryAlertSent = false;
+      }
+
       if (now - lastPushMs >= 1000) {
         lastPushMs = now;
         await pushBlynkTelemetry(data);

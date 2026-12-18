@@ -12,8 +12,10 @@ import {
   useSmartWasteActions,
   useSmartWasteTelemetry,
 } from '~features/smart-waste/hooks/useSmartWaste';
+import { useWasteNotifications } from '~features/smart-waste/hooks/useWasteNotifications';
 import TopControlBar from '~features/smart-waste/components/TopControlBar';
 import NavigationRail from '~features/smart-waste/components/NavigationRail';
+import NotificationCenterDrawer from '~features/smart-waste/components/NotificationCenterDrawer';
 import PageTransition from '~features/smart-waste/components/PageTransition';
 import KpiMetricGrid from '~features/smart-waste/components/KpiMetricGrid';
 import RemoteControlPanel from '~features/smart-waste/components/RemoteControlPanel';
@@ -40,10 +42,12 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
 }) => {
   const { data: telemetry } = useSmartWasteTelemetry(config);
   const actions = useSmartWasteActions(config);
+  const wasteNotifs = useWasteNotifications(telemetry, config);
   const queryClient = useQueryClient();
   const { showError, showInfo, showSuccess, showWarning } = useMuiSnackbar();
 
   const [activePage, setActivePage] = useState<DashboardPage>('overview');
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [autoSim, setAutoSim] = useState(false);
 
   const strings = useMemo(() => I18N[config.lang], [config.lang]);
@@ -158,6 +162,50 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
     actions.simulateDrop('wet');
   }, [actions]);
 
+  const handleToggleSound = useCallback(() => {
+    const next: BlynkConfig = {
+      ...config,
+      notifications: {
+        ...config.notifications,
+        soundEnabled: !config.notifications.soundEnabled,
+      },
+    };
+    saveBlynkConfig(next);
+    onUpdateConfig(next);
+  }, [config, onUpdateConfig]);
+
+  const handleEnableBrowserPush = useCallback(async () => {
+    const perm = await wasteNotifs.requestBrowserPermission();
+    if (perm === 'granted') {
+      const next: BlynkConfig = {
+        ...config,
+        notifications: {
+          ...config.notifications,
+          browserPushEnabled: !config.notifications.browserPushEnabled,
+        },
+      };
+      saveBlynkConfig(next);
+      onUpdateConfig(next);
+      showSuccess(
+        next.notifications.browserPushEnabled ? strings.browserPushEnabled : strings.browserPushLabel,
+      );
+    } else if (perm === 'denied') {
+      showWarning(strings.browserPushBlocked);
+    } else if (perm === 'unsupported') {
+      showWarning(strings.browserPushUnsupported);
+    }
+  }, [
+    config,
+    onUpdateConfig,
+    showSuccess,
+    showWarning,
+    strings.browserPushBlocked,
+    strings.browserPushEnabled,
+    strings.browserPushLabel,
+    strings.browserPushUnsupported,
+    wasteNotifs,
+  ]);
+
   const wetFull = telemetry.wetFill >= config.alertThreshold;
   const dryFull = telemetry.dryFill >= config.alertThreshold;
 
@@ -193,8 +241,11 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
             apiError={telemetry.apiError}
             lastSyncTime={telemetry.lastSyncTime}
             lang={config.lang}
+            unreadNotifications={wasteNotifs.unreadCount}
+            hasCriticalNotification={wasteNotifs.hasCriticalUnread}
             onModeChange={handleModeChange}
             onToggleLang={handleToggleLang}
+            onOpenNotifications={() => setNotifDrawerOpen(true)}
             onOpenSettings={() => setActivePage('settings')}
           />
 
@@ -337,6 +388,9 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
                 <BlynkSettingsPage
                   config={config}
                   strings={strings}
+                  browserPermission={wasteNotifs.browserPermission}
+                  onRequestBrowserPermission={wasteNotifs.requestBrowserPermission}
+                  onSendTestAlert={wasteNotifs.sendTestNotification}
                   onSave={handleSaveSettings}
                 />
               </SuspenseLoader>
@@ -344,6 +398,25 @@ export const SmartWasteDashboard: React.FC<SmartWasteDashboardProps> = ({
           </PageTransition>
         </Stack>
       </Container>
+
+      <NotificationCenterDrawer
+        open={notifDrawerOpen}
+        lang={config.lang}
+        strings={strings}
+        notifications={wasteNotifs.notifications}
+        unreadCount={wasteNotifs.unreadCount}
+        browserPermission={wasteNotifs.browserPermission}
+        browserPushEnabled={config.notifications.browserPushEnabled}
+        soundEnabled={config.notifications.soundEnabled}
+        onClose={() => setNotifDrawerOpen(false)}
+        onMarkRead={wasteNotifs.markAsRead}
+        onMarkAllRead={wasteNotifs.markAllAsRead}
+        onDismiss={wasteNotifs.dismissNotification}
+        onClearAll={wasteNotifs.clearAll}
+        onToggleSound={handleToggleSound}
+        onEnableBrowserPush={() => void handleEnableBrowserPush()}
+        onSendTestAlert={wasteNotifs.sendTestNotification}
+      />
     </Box>
   );
 };

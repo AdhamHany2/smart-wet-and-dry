@@ -85,6 +85,43 @@ export interface DashboardStrings {
   emptyLogsHint: string;
   runSampleEvent: string;
   allFilter: string;
+  notificationsTitle: string;
+  notificationsSub: string;
+  markAllRead: string;
+  clearNotifications: string;
+  emptyNotifications: string;
+  emptyNotificationsHint: string;
+  sendTestAlert: string;
+  testAlertTitle: string;
+  testAlertBody: string;
+  filterAll: string;
+  filterCritical: string;
+  filterWarning: string;
+  filterSystem: string;
+  browserPushLabel: string;
+  browserPushEnabled: string;
+  browserPushEnable: string;
+  browserPushBlocked: string;
+  browserPushUnsupported: string;
+  soundAlertsLabel: string;
+  soundMutedLabel: string;
+  nearFullAlertsLabel: string;
+  connectionAlertsLabel: string;
+  notifPrefsTitle: string;
+  notifPrefsSub: string;
+  notifWetFullTitle: string;
+  notifDryFullTitle: string;
+  notifWetNearTitle: string;
+  notifDryNearTitle: string;
+  notifEmptiedTitle: string;
+  notifEmptiedBody: string;
+  notifDeviceOfflineTitle: string;
+  notifDeviceOfflineBody: string;
+  notifDeviceOnlineTitle: string;
+  notifDeviceOnlineBody: string;
+  notifApiErrorTitle: string;
+  notifSystemPausedTitle: string;
+  notifSystemPausedBody: string;
 }
 
 export const I18N: Record<LangCode, DashboardStrings> = {
@@ -173,6 +210,43 @@ export const I18N: Record<LangCode, DashboardStrings> = {
     emptyLogsHint: 'أدخل نفاية تجريبية أو اربط الجهاز عبر إعدادات Blynk لبدء التسجيل.',
     runSampleEvent: 'تسجيل عملية فرز تجريبية',
     allFilter: 'الكل',
+    notificationsTitle: 'مركز الإشعارات والتنبيهات',
+    notificationsSub: 'تنبيهات امتلاء السلال وحالة الاتصال الفورية',
+    markAllRead: 'تحديد الكل كمقروء',
+    clearNotifications: 'مسح الكل',
+    emptyNotifications: 'لا توجد إشعارات حالياً',
+    emptyNotificationsHint: 'ستظهر هنا تنبيهات امتلاء السلال أو انقطاع الاتصال فور حدوثها.',
+    sendTestAlert: 'إرسال تنبيه تجريبي',
+    testAlertTitle: 'اختبار نظام التنبيهات',
+    testAlertBody: 'الإشعارات داخل الداشبورد وصوت التنبيه يعملان بشكل سليم.',
+    filterAll: 'الكل',
+    filterCritical: 'حرج',
+    filterWarning: 'تحذير',
+    filterSystem: 'النظام',
+    browserPushLabel: 'إشعارات المتصفح (Push)',
+    browserPushEnabled: 'إشعارات المتصفح مفعّلة',
+    browserPushEnable: 'تفعيل إشعارات المتصفح',
+    browserPushBlocked: 'إشعارات المتصفح محظورة من الإعدادات',
+    browserPushUnsupported: 'المتصفح لا يدعم إشعارات Push',
+    soundAlertsLabel: 'صوت التنبيه مفعّل',
+    soundMutedLabel: 'صوت التنبيه مكتوم',
+    nearFullAlertsLabel: 'تنبيه مبكر قبل الامتلاء (قبل العتبة بـ 15%)',
+    connectionAlertsLabel: 'تنبيهات انقطاع وعودة اتصال الجهاز',
+    notifPrefsTitle: 'تفضيلات الإشعارات والتنبيهات',
+    notifPrefsSub: 'إشعارات الداشبورد، تنبيهات المتصفح، وصوت التنبيه الذكي',
+    notifWetFullTitle: 'تحذير: حجرة الرطب ممتلئة',
+    notifDryFullTitle: 'تحذير: حجرة الجاف ممتلئة',
+    notifWetNearTitle: 'اقتراب امتلاء حجرة الرطب',
+    notifDryNearTitle: 'اقتراب امتلاء حجرة الجاف',
+    notifEmptiedTitle: 'تم تفريغ الحجرة بنجاح',
+    notifEmptiedBody: 'السعة عادت للوضع الآمن والنظام جاهز للاستقبال.',
+    notifDeviceOfflineTitle: 'انقطع اتصال الجهاز',
+    notifDeviceOfflineBody: 'الميكروكنترولر غير متصل حالياً. تحقق من الكابل أو شبكة Wi-Fi.',
+    notifDeviceOnlineTitle: 'تمت استعادة اتصال الجهاز',
+    notifDeviceOnlineBody: 'الجهاز عاد للاتصال وأصبح يرسل القراءات بنجاح.',
+    notifApiErrorTitle: 'خطأ في مزامنة البيانات',
+    notifSystemPausedTitle: 'تم إيقاف الفرز مؤقتاً',
+    notifSystemPausedBody: 'نظام الفرز متوقف حالياً بأمر المشغّل.',
   },
   en: {
     appTitle: 'Smart Waste Segregator',
@@ -259,6 +333,43 @@ export const I18N: Record<LangCode, DashboardStrings> = {
     emptyLogsHint: 'Trigger a test parcel in Demo mode or configure your Blynk token to begin logging.',
     runSampleEvent: 'Feed Test Parcel',
     allFilter: 'All',
+    notificationsTitle: 'Notification Center',
+    notificationsSub: 'Real-time bin capacity, hardware status, and system alerts',
+    markAllRead: 'Mark all read',
+    clearNotifications: 'Clear all',
+    emptyNotifications: 'No notifications yet',
+    emptyNotificationsHint: 'Bin capacity warnings and hardware link alerts will appear here automatically.',
+    sendTestAlert: 'Send Test Alert',
+    testAlertTitle: 'Alert System Check',
+    testAlertBody: 'In-app notifications and acoustic chime are active and verified.',
+    filterAll: 'All',
+    filterCritical: 'Critical',
+    filterWarning: 'Warning',
+    filterSystem: 'System',
+    browserPushLabel: 'Browser Push Notifications',
+    browserPushEnabled: 'Browser Push Enabled',
+    browserPushEnable: 'Enable Browser Push',
+    browserPushBlocked: 'Browser notifications blocked in site settings',
+    browserPushUnsupported: 'Browser notifications unsupported',
+    soundAlertsLabel: 'Acoustic Chime On',
+    soundMutedLabel: 'Acoustic Chime Muted',
+    nearFullAlertsLabel: 'Early near-full warning (15% below threshold)',
+    connectionAlertsLabel: 'Hardware connect / disconnect alerts',
+    notifPrefsTitle: 'Notification & Alert Preferences',
+    notifPrefsSub: 'In-app ledger, browser desktop push, and acoustic alert chimes',
+    notifWetFullTitle: 'Critical: Wet Chamber Full',
+    notifDryFullTitle: 'Critical: Dry Chamber Full',
+    notifWetNearTitle: 'Warning: Wet Chamber Near Full',
+    notifDryNearTitle: 'Warning: Dry Chamber Near Full',
+    notifEmptiedTitle: 'Chamber Emptied & Ready',
+    notifEmptiedBody: 'Bin level returned to nominal range for sorting.',
+    notifDeviceOfflineTitle: 'Hardware Link Lost',
+    notifDeviceOfflineBody: 'Controller went offline. Check USB cable or Wi-Fi connection.',
+    notifDeviceOnlineTitle: 'Hardware Link Restored',
+    notifDeviceOnlineBody: 'Controller is back online and streaming telemetry.',
+    notifApiErrorTitle: 'Telemetry Sync Fault',
+    notifSystemPausedTitle: 'Sorting System Paused',
+    notifSystemPausedBody: 'Automated sorting paused by operator command.',
   },
 };
 

@@ -4,6 +4,7 @@ import type {
   EventLogItem,
   HistoryPoint,
   LogCategory,
+  NotificationPreferences,
   OperatingMode,
   ServoPosition,
   SystemPower,
@@ -26,6 +27,13 @@ export const DEFAULT_PINS: VirtualPinMap = {
   reset: 'V9',
 };
 
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
+  browserPushEnabled: false,
+  soundEnabled: true,
+  notifyNearFull: true,
+  notifyOnConnectionChange: true,
+};
+
 export const DEFAULT_CONFIG: BlynkConfig = {
   authToken: '',
   server: 'blynk.cloud',
@@ -34,6 +42,7 @@ export const DEFAULT_CONFIG: BlynkConfig = {
   connectionMode: 'demo',
   lang: 'ar',
   pins: { ...DEFAULT_PINS },
+  notifications: { ...DEFAULT_NOTIFICATION_PREFS },
 };
 
 function formatTime(date = new Date()): string {
@@ -140,6 +149,10 @@ export function loadBlynkConfig(): BlynkConfig {
       ...DEFAULT_PINS,
       ...(preset.pins ?? {}),
       ...(stored?.pins ?? {}),
+    },
+    notifications: {
+      ...DEFAULT_NOTIFICATION_PREFS,
+      ...(stored?.notifications ?? {}),
     },
   };
 

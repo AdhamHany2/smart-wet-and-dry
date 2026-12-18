@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Badge,
   Box,
   Button,
   Chip,
@@ -12,6 +13,8 @@ import {
   Typography,
 } from '@mui/material';
 import { keyframes } from '@mui/system';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import RecyclingIcon from '@mui/icons-material/Recycling';
 import SettingsIcon from '@mui/icons-material/Settings';
 import TranslateIcon from '@mui/icons-material/Translate';
@@ -26,6 +29,14 @@ const syncPulse = keyframes`
   50% { transform: scale(1.35); opacity: 1; }
 `;
 
+const bellRing = keyframes`
+  0%, 80%, 100% { transform: rotate(0deg); }
+  84% { transform: rotate(12deg); }
+  88% { transform: rotate(-10deg); }
+  92% { transform: rotate(8deg); }
+  96% { transform: rotate(-5deg); }
+`;
+
 interface TopControlBarProps {
   strings: DashboardStrings;
   connectionMode: ConnectionMode;
@@ -33,8 +44,11 @@ interface TopControlBarProps {
   apiError: boolean;
   lastSyncTime: string;
   lang: LangCode;
+  unreadNotifications: number;
+  hasCriticalNotification: boolean;
   onModeChange: (mode: ConnectionMode) => void;
   onToggleLang: () => void;
+  onOpenNotifications: () => void;
   onOpenSettings: () => void;
 }
 
@@ -45,8 +59,11 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
   apiError,
   lastSyncTime,
   lang,
+  unreadNotifications,
+  hasCriticalNotification,
   onModeChange,
   onToggleLang,
+  onOpenNotifications,
   onOpenSettings,
 }) => {
   const statusMeta = (() => {
@@ -185,6 +202,43 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
           <ToggleButton value="live">{strings.liveMode}</ToggleButton>
         </ToggleButtonGroup>
 
+        <Tooltip title={strings.notificationsTitle}>
+          <IconButton
+            onClick={onOpenNotifications}
+            aria-label={strings.notificationsTitle}
+            sx={{
+              minWidth: 44,
+              minHeight: 44,
+              border: `1px solid ${
+                hasCriticalUnreadStyle(unreadNotifications, hasCriticalNotification)
+              }`,
+              bgcolor: DESIGN_TOKENS.recessed,
+              color: unreadNotifications > 0 ? 'text.primary' : 'text.secondary',
+            }}
+          >
+            <Badge
+              badgeContent={unreadNotifications}
+              max={99}
+              color={hasCriticalNotification ? 'error' : 'primary'}
+            >
+              {unreadNotifications > 0 ? (
+                <NotificationsIcon
+                  fontSize="small"
+                  sx={{
+                    color: hasCriticalNotification ? DESIGN_TOKENS.brickAlert : DESIGN_TOKENS.verdigris,
+                    '@media (prefers-reduced-motion: no-preference)': {
+                      animation: `${bellRing} 4.2s ease-in-out infinite`,
+                      transformOrigin: 'top center',
+                    },
+                  }}
+                />
+              ) : (
+                <NotificationsNoneIcon fontSize="small" />
+              )}
+            </Badge>
+          </IconButton>
+        </Tooltip>
+
         <Tooltip title={lang === 'ar' ? 'English' : 'العربية'}>
           <IconButton
             onClick={onToggleLang}
@@ -220,5 +274,11 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
     </Paper>
   );
 };
+
+function hasCriticalUnreadStyle(unread: number, critical: boolean): string {
+  if (unread > 0 && critical) return DESIGN_TOKENS.brickAlert;
+  if (unread > 0) return DESIGN_TOKENS.verdigris;
+  return DESIGN_TOKENS.hairline;
+}
 
 export default TopControlBar;

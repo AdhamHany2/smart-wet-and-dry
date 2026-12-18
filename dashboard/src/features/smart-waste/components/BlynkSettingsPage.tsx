@@ -7,12 +7,14 @@ import {
   Box,
   Button,
   Divider,
+  FormControlLabel,
   Grid,
   IconButton,
   InputAdornment,
   MenuItem,
   Paper,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -20,6 +22,8 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import NotificationAddIcon from '@mui/icons-material/NotificationAdd';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import WifiFindIcon from '@mui/icons-material/WifiFind';
 import SaveIcon from '@mui/icons-material/Save';
 import { DESIGN_TOKENS } from '@/theme/theme';
@@ -27,12 +31,16 @@ import {
   checkHardwareConnected,
   DEFAULT_PINS,
 } from '~features/smart-waste/api/smartWasteApi';
-import type { BlynkConfig, VirtualPinMap } from '~features/smart-waste/types';
+import type { BrowserNotificationPermissionState } from '~features/smart-waste/helpers/notifications';
+import type { BlynkConfig, NotificationPreferences, VirtualPinMap } from '~features/smart-waste/types';
 import type { DashboardStrings } from '~features/smart-waste/helpers/i18n';
 
 interface BlynkSettingsPageProps {
   config: BlynkConfig;
   strings: DashboardStrings;
+  browserPermission: BrowserNotificationPermissionState;
+  onRequestBrowserPermission: () => Promise<BrowserNotificationPermissionState>;
+  onSendTestAlert: () => void;
   onSave: (nextConfig: BlynkConfig) => void;
 }
 
@@ -56,6 +64,9 @@ const WIRING_ROWS = [
 export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
   config,
   strings,
+  browserPermission,
+  onRequestBrowserPermission,
+  onSendTestAlert,
   onSave,
 }) => {
   const [authToken, setAuthToken] = useState(config.authToken);
@@ -63,6 +74,7 @@ export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
   const [pollInterval, setPollInterval] = useState(config.pollInterval);
   const [alertThreshold, setAlertThreshold] = useState(config.alertThreshold);
   const [pins, setPins] = useState<VirtualPinMap>(config.pins);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(config.notifications);
   const [showToken, setShowToken] = useState(false);
   const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<{ severity: 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -73,6 +85,7 @@ export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
     setPollInterval(config.pollInterval);
     setAlertThreshold(config.alertThreshold);
     setPins(config.pins);
+    setNotifPrefs(config.notifications);
   }, [config]);
 
   const handleTestConnection = async () => {
@@ -160,7 +173,25 @@ export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
       alertThreshold: Math.max(50, Math.min(100, Number(alertThreshold) || 85)),
       connectionMode: trimmed ? 'live' : config.connectionMode,
       pins,
+      notifications: notifPrefs,
     });
+  };
+
+  const handleToggleBrowserPush = async (checked: boolean) => {
+    if (!checked) {
+      setNotifPrefs((prev) => ({ ...prev, browserPushEnabled: false }));
+      return;
+    }
+    const perm = await onRequestBrowserPermission();
+    if (perm === 'granted') {
+      setNotifPrefs((prev) => ({ ...prev, browserPushEnabled: true }));
+    } else {
+      setNotifPrefs((prev) => ({ ...prev, browserPushEnabled: false }));
+      setStatusMsg({
+        severity: 'warning',
+        text: perm === 'unsupported' ? strings.browserPushUnsupported : strings.browserPushBlocked,
+      });
+    }
   };
 
   const pinFields: { key: keyof VirtualPinMap; label: string }[] = [
@@ -327,6 +358,90 @@ export const BlynkSettingsPage: React.FC<BlynkSettingsPageProps> = ({
                   </Button>
                 </AccordionDetails>
               </Accordion>
+
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: 2,
+                  bgcolor: DESIGN_TOKENS.recessed,
+                  border: `1px solid ${DESIGN_TOKENS.hairline}`,
+                }}
+              >
+                <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
+                  <Stack direction="row" alignItems="center" gap={1}>
+                    <NotificationsActiveIcon sx={{ fontSize: 18, color: DESIGN_TOKENS.verdigris }} />
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      {strings.notifPrefsTitle}
+                    </Typography>
+                  </Stack>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<NotificationAddIcon fontSize="small" />}
+                    onClick={onSendTestAlert}
+                    sx={{ borderColor: DESIGN_TOKENS.hairline }}
+                  >
+                    {strings.sendTestAlert}
+                  </Button>
+                </Stack>
+                <Typography variant="caption" color="text.secondary" display="block" mb={1.25}>
+                  {strings.notifPrefsSub}
+                </Typography>
+
+                <Stack spacing={0.5}>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifPrefs.browserPushEnabled && browserPermission === 'granted'}
+                        disabled={browserPermission === 'unsupported'}
+                        onChange={(e) => void handleToggleBrowserPush(e.target.checked)}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2">
+                        {strings.browserPushLabel}
+                        {browserPermission === 'denied' ? ` (${strings.browserPushBlocked})` : ''}
+                      </Typography>
+                    }
+                  />
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifPrefs.soundEnabled}
+                        onChange={(e) =>
+                          setNotifPrefs((prev) => ({ ...prev, soundEnabled: e.target.checked }))
+                        }
+                      />
+                    }
+                    label={<Typography variant="body2">{strings.soundAlertsLabel}</Typography>}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifPrefs.notifyNearFull}
+                        onChange={(e) =>
+                          setNotifPrefs((prev) => ({ ...prev, notifyNearFull: e.target.checked }))
+                        }
+                      />
+                    }
+                    label={<Typography variant="body2">{strings.nearFullAlertsLabel}</Typography>}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifPrefs.notifyOnConnectionChange}
+                        onChange={(e) =>
+                          setNotifPrefs((prev) => ({
+                            ...prev,
+                            notifyOnConnectionChange: e.target.checked,
+                          }))
+                        }
+                      />
+                    }
+                    label={<Typography variant="body2">{strings.connectionAlertsLabel}</Typography>}
+                  />
+                </Stack>
+              </Box>
 
               {statusMsg && <Alert severity={statusMsg.severity}>{statusMsg.text}</Alert>}
 
